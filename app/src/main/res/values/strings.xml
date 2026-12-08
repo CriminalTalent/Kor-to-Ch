@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">내 돈 위젯</string>
+    <string name="widget_desc">현금·남은 한도·다음 결제와 지금 할 일</string>
+</resources>

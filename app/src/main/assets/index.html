@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="pastel" data-mode="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 돈 위젯</title>
+<meta name="claude:search" content="카드 남은 한도, 카드 결제 금액, 휴대폰 요금과 납부일, 보유 현금을 한 화면에 촘촘하게 모아 보는 파스텔 톤 개인 자금 대시보드입니다. 현금과 마감일을 바탕으로 카드값부터 낼지, 폰요금을 낼지, 현금을 킵할지 조언하고, 설정 페이지에서 조언 기준, 매달 자동 반복, 위젯 표시 항목, 테마, 백업을 바꿀 수 있습니다. 가계부, 납부 일정 관리, 관리자 설정 화면이 있는 대시보드와 비슷합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 테마: pastel(클라우드 댄서·피치·아이스·레몬·세이지·로즈·오키드) / flat(코랄·틸·옐로). 모드: auto/light/dark */
+:root{--bg:#f0eee9;--panel:#fff;--ink:#3a3a3c;--sub:#8a8790;--line:#e6e3dd;--coral:#f0d6cb;--teal:#d4e3f0;--yellow:#f3e8c5;--green:#cad3c1;--rose:#ead7dc;--orchid:#dbd3de;--char:#d5d5d8;--d1:#d9a48f;--d2:#8fb0cf;--d3:#9aab8b;--d4:#ae9bb8;--d5:#cf97a6;--hd:"Fira Sans Extra Condensed","Noto Sans KR",sans-serif}
+html[data-theme=flat]{--bg:#fff;--panel:#f2f2f2;--ink:#1d1d1f;--sub:#6b6b6b;--line:#e3e3e3;--coral:#ff8a73;--teal:#12b3bd;--yellow:#ffd27a;--green:#2fcca0;--rose:#ff8a73;--orchid:#c9b6e4;--char:#e3e3e3;--d1:#ff8a73;--d2:#12b3bd;--d3:#2fcca0;--d4:#9b7fd0;--d5:#ff6b52}
+html[data-mode=dark]{--bg:#1b1b1d;--panel:#26262a;--ink:#f0eee9;--sub:#a3a0a8;--line:#34343a;--char:#3a3a40}
+@media (prefers-color-scheme:dark){html[data-mode=auto]{--bg:#1b1b1d;--panel:#26262a;--ink:#f0eee9;--sub:#a3a0a8;--line:#34343a;--char:#3a3a40}}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Noto Sans KR",-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-family:var(--hd);font-variant-numeric:tabular-nums}.panel{background:var(--panel);border-radius:16px;padding:12px;box-shadow:0 1px 2px rgba(60,50,40,.06)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px}.ph h2{font:700 13px "Noto Sans KR";margin:0}.ph span{font-size:11px;color:var(--sub)}
+.wrap{max-width:480px;margin:0 auto;padding:12px 12px 40px;display:grid;gap:8px}.note{font-size:11px;color:var(--sub);margin:2px 4px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="full">
+<style>
+header{display:flex;align-items:center;gap:6px;padding:2px 2px 4px}
+header h1{font:900 19px/1 "Noto Sans KR";margin:0;letter-spacing:-.4px}header small{color:var(--sub);font-size:12px;margin-left:auto}
+.pin{border:0;border-radius:999px;background:var(--char);color:var(--ink);font:700 12px "Noto Sans KR";padding:6px 10px;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px}
+.tile{border-radius:14px;padding:10px calc(10px - (var(--n,3) - 3) * 2px);min-width:0;color:#3a3a3c}
+.tile .l{font-size:11px;font-weight:700;white-space:nowrap}.tile .v{font:700 calc(23px - (var(--n,3) - 3) * 4px)/1.1 var(--hd);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.tile .s{font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-coral{background:var(--coral)}.c-teal{background:var(--teal)}.c-yellow{background:var(--yellow)}.c-orchid{background:var(--orchid)}
+</style>
+<div class="wrap">
+<header><h1>내 돈</h1><button class="pin" id="toWidget">위젯</button><button class="pin" id="toConfig">설정</button><small id="today"></small></header>
+<div class="tiles" id="tiles"></div>
+
+<style>
+.verdict{font:900 15px/1.35 "Noto Sans KR";margin:0 2px 8px;letter-spacing:-.2px}
+.dot::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:2px;background:var(--d3)}.dot.bad::before{background:var(--d5)}.dot.keep::before{background:var(--d2)}
+.step{display:grid;grid-template-columns:40px 1fr auto 30px;gap:8px;align-items:center;padding:7px 2px;border-top:1px solid var(--line)}
+.badge{font-size:11px;font-weight:700;text-align:center;padding:2px 0;border-radius:999px;color:#3a3a3c}
+.b-pay{background:var(--green)}.b-keep{background:var(--teal)}.b-short{background:var(--rose)}
+.step .t{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step .w{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step .a{text-align:right;font:700 15px/1.1 var(--hd)}.step .a small{display:block;font:600 11px var(--hd);color:var(--sub)}
+.ok{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);background:none;color:var(--sub);font-size:14px;cursor:pointer;padding:0}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 14px;font-size:12px;display:flex;gap:10px;align-items:center;z-index:9}
+.toast button{border:0;background:none;color:var(--bg);font:700 12px "Noto Sans KR";text-decoration:underline;cursor:pointer}
+</style>
+<section class="panel"><p class="verdict" id="verdict"></p><div id="steps"></div></section>
+
+<style>
+.crow{display:grid;grid-template-columns:38px 1fr auto;gap:10px;align-items:center;padding:6px 2px}.crow+.crow{border-top:1px solid var(--line)}
+.crow svg{width:38px;height:38px;display:block}.crow .n{font-weight:700;font-size:13px}.crow .s{font-size:11px;color:var(--sub)}
+.crow .a{text-align:right;font:700 15px/1.1 var(--hd)}.crow .a small{display:block;font:600 11px var(--hd);color:var(--sub)}
+</style>
+<section class="panel"><div class="ph"><h2>카드</h2><span>링 = 한도 사용률</span></div><div id="cardList"></div></section>
+
+<style>.chart svg{width:100%;height:auto;display:block}.chart text{font:600 10px var(--hd);fill:var(--sub)}</style>
+<section class="panel chart"><div class="ph"><h2>30일 현금</h2><span id="lowpt"></span></div><div id="flow"></div></section>
+
+<style>
+details.panel summary{font:700 13px "Noto Sans KR";cursor:pointer;list-style:none;padding:0 2px}details.panel summary::after{content:" ▾";color:var(--sub)}
+.grp{margin-top:10px}.grp h3{font-size:11px;color:var(--sub);margin:0 2px 4px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--bg);border-radius:12px;padding:8px;margin-bottom:6px}
+.row .full{grid-column:1/-1;display:flex;gap:4px}.row.b{grid-template-columns:1fr 1fr}
+label.f{display:block;font-size:10px;color:var(--sub)}
+input,textarea{width:100%;font:13px "Noto Sans KR";color:var(--ink);background:var(--panel);border:0;border-radius:8px;padding:7px 8px;min-width:0}
+.x{flex:none;border:0;background:none;color:var(--sub);font-size:20px;cursor:pointer;padding:0 4px}
+.add{font:700 12px "Noto Sans KR";border:1.5px dashed var(--line);background:none;color:var(--sub);border-radius:10px;padding:7px;width:100%;cursor:pointer}
+</style>
+<details class="panel" id="edit"><summary>숫자 수정</summary>
+<div class="grp"><h3>현금</h3><div class="row">
+<div><label class="f">현금</label><input id="cash" inputmode="numeric"></div>
+<div><label class="f">킵(생활비)</label><input id="reserve" inputmode="numeric"></div>
+<div><label class="f">다음 수입</label><input id="incAmt" inputmode="numeric"></div>
+<div><label class="f">수입일</label><input id="incDate" type="date"></div></div></div>
+<div class="grp"><h3>카드</h3><div id="cards"></div><button class="add" id="addCard">+ 카드</button></div>
+<div class="grp"><h3>폰요금 · 고정비</h3><div id="bills"></div><button class="add" id="addBill">+ 항목</button></div>
+<p class="note">낸 항목은 조언 목록의 ✓를 누르면 처리돼요(설정에서 동작을 바꿀 수 있어요).</p>
+</details>
+<p class="note" id="foot">값은 이 기기에만 저장돼요(처음엔 예시 값). 카드사·통신사 자동 연동은 안 되니 앱에서 본 숫자를 넣어 주세요. 일반적인 우선순위 계산이며 금융 조언은 아니에요.</p>
+</div>
+</div>
+
+<div id="config" hidden>
+<style>
+.top{display:flex;align-items:center;gap:8px;padding:2px 2px 4px}.top h1{font:900 19px/1 "Noto Sans KR";margin:0}.back{border:0;background:var(--char);color:var(--ink);border-radius:999px;font:700 12px "Noto Sans KR";padding:6px 10px;cursor:pointer}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-top:1px solid var(--line)}.set:first-of-type{border-top:0}
+.set .k{font-size:13px;font-weight:500}.set .k small{display:block;font-size:11px;color:var(--sub);font-weight:400}
+.sw{position:relative;flex:none;width:42px;height:24px}.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw i{position:absolute;inset:0;border-radius:999px;background:var(--char);cursor:pointer;transition:.15s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw input:checked+i{background:var(--d3)}.sw input:checked+i::after{transform:translateX(18px)}.sw input:focus-visible+i{outline:2px solid var(--d2)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.seg button{border:1.5px solid var(--line);background:none;color:var(--ink);border-radius:999px;font:500 12px "Noto Sans KR";padding:5px 10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--teal);border-color:transparent;font-weight:700;color:#3a3a3c}
+.stp{display:flex;align-items:center;gap:6px;flex:none}.stp button{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);background:none;color:var(--ink);font-size:15px;cursor:pointer}.stp b{font:700 17px var(--hd);min-width:34px;text-align:center}
+.money{flex:none;width:120px;text-align:right}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.btns button{flex:1;border:0;border-radius:10px;background:var(--char);color:var(--ink);font:700 12px "Noto Sans KR";padding:9px;cursor:pointer}
+.btns .danger{background:var(--rose)}textarea{height:70px;resize:vertical;margin-top:8px;font:11px ui-monospace,monospace;background:var(--bg)}
+.msg{font-size:11px;color:var(--d1);min-height:14px;margin:6px 2px 0}
+</style>
+<div class="wrap">
+<div class="top"><button class="back" id="cfgBack">← 대시보드</button><h1>설정</h1></div>
+<section class="panel"><div class="ph"><h2>조언 기준</h2></div><div id="cfgAdvice"></div></section>
+<section class="panel"><div class="ph"><h2>매달 자동 반복</h2></div><div id="cfgRoll"></div></section>
+<section class="panel"><div class="ph"><h2>위젯 · 상단 칸</h2><span>켠 것만 보여요</span></div><div id="cfgWidget"></div></section>
+<section class="panel"><div class="ph"><h2>테마</h2></div><div id="cfgTheme"></div></section>
+<section class="panel"><div class="ph"><h2>데이터</h2></div>
+<div class="btns"><button id="bkCopy">백업 복사</button><button id="bkLoad">붙여넣은 값으로 복원</button><button class="danger" id="reset">전체 초기화</button></div>
+<textarea id="bkText" placeholder="백업 복사를 누르면 여기에 나와요. 복원할 땐 백업 내용을 여기에 붙여넣고 '복원'을 누르세요." aria-label="백업 데이터"></textarea>
+<p class="msg" id="bkMsg"></p></section>
+</div>
+</div>
+
+<div id="widget" hidden>
+<style>
+#widget{min-height:100vh;display:grid;place-items:center;padding:12px}
+.wg{width:100%;max-width:360px;display:grid;gap:6px;background:var(--panel);border-radius:20px;padding:12px}
+.wg .head{display:flex;justify-content:space-between;font-size:11px;color:var(--sub)}.wg .head b{color:var(--ink)}
+.wg .head a{color:var(--sub);font-weight:700;text-decoration:none}
+.wg .say{font-weight:700;font-size:13px;line-height:1.35;margin-top:2px}.wg .say small{display:block;font-weight:400;color:var(--sub);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tip{font-size:11px;color:var(--sub);text-align:center;margin-top:8px}
+</style>
+<div>
+<div class="wg"><div class="head"><b>내 돈</b><span id="wDate"></span><a href="#" id="back">전체 →</a></div>
+<div class="tiles" id="wTiles"></div><div class="say" id="wSay"></div></div>
+<p class="tip" id="wTip">브라우저 메뉴 → <b>홈 화면에 추가</b>로 홈에 꺼내 둘 수 있어요.</p>
+</div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const won=n=>(Math.round(n)||0).toLocaleString('ko-KR')+'원';
+const man=n=>{n=Math.round(n)||0;const a=Math.abs(n);return (n<0?'-':'')+(a>=1e4?(a/1e4).toFixed(a%1e4&&a<1e6?1:0).replace(/\.0$/,'')+'만':a.toLocaleString('ko-KR'))+'원'};
+const num=v=>Number(String(v).replace(/[^\d-]/g,''))||0;
+let today;const setToday=()=>{today=new Date();today.setHours(0,0,0,0)};setToday();
+const iso=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const plus=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return iso(d)};
+const days=s=>s?Math.round((new Date(s+'T00:00:00')-today)/864e5):999;
+const md=s=>s?s.slice(5).replace('-','/'):'';
+const ddl=d=>d<0?`${-d}일 연체`:d===0?'오늘':d>=999?'-':`D-${d}`;
+const nextMonth=s=>{const[y,m,d]=s.split('-').map(Number);const last=new Date(y,m+1,0).getDate();return iso(new Date(y,m,Math.min(d,last)))};
+const KEY='moneyWidget.v1';
+const DEF={keepDays:7,payBefore:3,priority:'due',useIncome:true,rollOnPaid:true,subtractOnPaid:true,rollPast:false,rollIncome:true,
+ w:{cash:true,limit:true,next:true,phone:false,say:true},theme:'pastel',mode:'auto'};
+const sample=()=>({cash:850000,reserve:200000,incAmt:2300000,incDate:plus(17),
+ cards:[{name:'신한카드',limit:3000000,used:1240000,bill:620000,due:plus(6)},{name:'국민카드',limit:1500000,used:310000,bill:280000,due:plus(12)}],
+ bills:[{name:'휴대폰 요금',amt:68000,due:plus(2)}]});
+const norm=x=>{x.cards=x.cards||[];x.bills=x.bills||[];x.cfg={...DEF,...(x.cfg||{}),w:{...DEF.w,...((x.cfg||{}).w||{})}};return x};
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const APP=!!window.Android;
+if(APP){try{const j=Android.load();if(j)S=JSON.parse(j)}catch(e){}}
+S=norm(S||sample());const C=()=>S.cfg;
+const save=()=>{const j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}if(APP){try{Android.save(j)}catch(e){}}};
+
+/* 자동 반복: 지난 날짜 정리 */
+function autoRoll(){let ch=false;const c=C();
+ if(c.rollIncome&&S.incDate)while(days(S.incDate)<0){S.incDate=nextMonth(S.incDate);ch=true}
+ if(c.rollPast){
+  S.bills.forEach(b=>{if(b.due)while(days(b.due)<0){b.due=nextMonth(b.due);ch=true}});
+  S.cards.forEach(k=>{if(k.due&&days(k.due)<0){k.used=Math.max(0,(k.used||0)-(k.bill||0));k.bill=0;while(days(k.due)<0)k.due=nextMonth(k.due);ch=true}});
+ }
+ if(ch)save();
+}
+
+function bind(el,obj,key,isNum){const fmt=()=>el.value=isNum?(obj[key]?Number(obj[key]).toLocaleString('ko-KR'):''):obj[key]||'';fmt();
+ el.addEventListener('input',()=>{obj[key]=isNum?num(el.value):el.value;save();render()});if(isNum)el.addEventListener('blur',fmt);return fmt}
+function field(lbl,obj,key,date){const w=document.createElement('div');w.innerHTML=`<label class="f">${lbl}</label><input ${date?'type="date"':'inputmode="numeric"'}>`;bind(w.querySelector('input'),obj,key,!date);return w}
+function row(arr,i,ph,fields,cls){const r=document.createElement('div');r.className='row '+(cls||'');const t=document.createElement('div');t.className='full';
+ t.innerHTML=`<input placeholder="${ph}"><button class="x" aria-label="삭제">×</button>`;bind(t.querySelector('input'),arr[i],'name');
+ t.querySelector('.x').onclick=()=>{arr.splice(i,1);save();lists();render()};r.append(t,...fields);return r}
+let topFmt=[];
+function lists(){
+ $('#cards').replaceChildren(...S.cards.map((k,i)=>row(S.cards,i,'카드 이름',[field('한도',k,'limit'),field('사용액',k,'used'),field('결제액',k,'bill'),field('결제일',k,'due',1)])));
+ $('#bills').replaceChildren(...S.bills.map((k,i)=>row(S.bills,i,'항목 이름',[field('금액',k,'amt'),field('납부일',k,'due',1)],'b')));
+ topFmt.forEach(f=>f());
+}
+
+function items(){const c=C(),K=c.keepDays;
+ const all=[...S.cards.filter(k=>k.bill>0).map(k=>({name:k.name||'카드',amt:k.bill,due:k.due,card:1,src:k})),
+  ...S.bills.filter(b=>b.amt>0).map(b=>({name:b.name||'고정비',amt:b.amt,due:b.due,card:0,src:b}))].map(x=>({...x,d:days(x.due)}));
+ const pref=x=>c.priority==='card'?(x.card?0:1):c.priority==='phone'?(x.card?1:0):0;
+ return all.sort((a,b)=>((a.d>K)-(b.d>K))||(pref(a)-pref(b))||(a.d-b.d)||(b.card-a.card));
+}
+function advise(){const c=C();
+ let pot=S.cash-S.reserve;const inc=days(S.incDate),out=[];let short=0;
+ for(const x of items()){
+  const incBefore=c.useIncome&&S.incAmt>0&&S.incDate&&inc>=0&&inc<x.d-1;
+  if(x.d>c.keepDays||(incBefore&&x.d>c.payBefore)){out.push({...x,t:'keep',tag:'킵',why:incBefore?`${md(S.incDate)} 수입 후 내도 마감 전`:`마감 ${c.payBefore}일 전쯤 납부`});continue}
+  if(pot>=x.amt){pot-=x.amt;out.push({...x,t:'pay',tag:x.d<=c.payBefore?'지금':'납부',why:x.card?'카드 연체는 신용점수 타격 커서 우선':'마감 임박 · 연체료 방지'})}
+  else{const p=Math.max(pot,0);short+=x.amt-p;pot=0;out.push({...x,t:'short',tag:'부족',why:`${man(p)} 먼저, ${man(x.amt-p)}은 분할·납부일 변경 문의`})}
+ }
+ const pays=out.filter(o=>o.t==='pay');
+ const head=short>0?`${won(short)} 모자라요`:pays.length?`${pays.map(p=>p.name).join(' → ')} 내고 ${man(pot)} 남아요`:`지금은 현금 킵! 급한 결제 없음`;
+ return {out,left:pot,short,head,st:short>0?'bad':pays.length?'ok':'keep'};
+}
+const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]||0),0);
+
+/* ✓ 납부 완료 + 되돌리기 */
+let undo=null,tt;
+function paid(x){const c=C();undo=JSON.stringify(S);
+ if(c.subtractOnPaid)S.cash=Math.max(0,S.cash-x.amt);
+ if(x.card){x.src.used=Math.max(0,(x.src.used||0)-x.src.bill);x.src.bill=0;if(c.rollOnPaid&&x.src.due)x.src.due=nextMonth(x.src.due)}
+ else if(c.rollOnPaid&&x.src.due)x.src.due=nextMonth(x.src.due);else x.src.amt=0;
+ save();lists();render();
+ toast(`${x.name} 납부 처리${c.rollOnPaid?' · 다음 달로 넘김':''}`);
+}
+function toast(t){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.append(el)}
+ el.innerHTML=`<span>${t}</span><button>되돌리기</button>`;el.querySelector('button').onclick=()=>{if(undo){S=norm(JSON.parse(undo));undo=null;save();lists();render()}el.remove()};
+ clearTimeout(tt);tt=setTimeout(()=>el.remove(),5000)}
+
+function ring(p,color){const r=15,c=2*Math.PI*r,v=Math.max(0,Math.min(1,p));
+ return `<svg viewBox="0 0 38 38"><circle cx="19" cy="19" r="${r}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="19" cy="19" r="${r}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c*v} ${c}" transform="rotate(-90 19 19)"/><text x="19" y="22.5" text-anchor="middle" style="font:700 10px var(--hd);fill:var(--ink)">${Math.round(v*100)}</text></svg>`}
+function phoneBill(){return S.bills.find(b=>/폰|휴대|통신/.test(b.name||''))||S.bills[0]}
+function tiles(el,lim,used,bill,next){const w=C().w,p=phoneBill(),T=[];
+ if(w.cash)T.push(`<div class="tile c-coral"><div class="l">쓸 현금</div><div class="v">${man(S.cash-S.reserve)}</div><div class="s">킵 ${man(S.reserve)} 제외</div></div>`);
+ if(w.limit)T.push(`<div class="tile c-teal"><div class="l">남은 한도</div><div class="v">${man(lim-used)}</div><div class="s">결제 ${man(bill)}</div></div>`);
+ if(w.next)T.push(`<div class="tile c-yellow"><div class="l">다음 결제</div><div class="v">${next?ddl(next.d).replace('일 연체','일↑'):'없음'}</div><div class="s">${next?next.name+' '+man(next.amt):''}</div></div>`);
+ if(w.phone)T.push(`<div class="tile c-orchid"><div class="l">폰요금</div><div class="v">${p?man(p.amt):'-'}</div><div class="s">${p&&p.due?md(p.due)+' · '+ddl(days(p.due)):''}</div></div>`);
+ el.style.setProperty('--n',Math.max(1,T.length));el.innerHTML=T.join('');el.hidden=!T.length}
+
+function flow(){
+ const N=30,W=460,H=110,P={l:42,r:6,t:6,b:16},ev={};
+ items().forEach(x=>{const d=Math.max(0,x.d);if(d<=N)ev[d]=(ev[d]||0)-x.amt});
+ const id=days(S.incDate);if(C().useIncome&&S.incAmt&&id>=0&&id<=N)ev[id]=(ev[id]||0)+S.incAmt;
+ const pts=[];let c=S.cash;for(let d=0;d<=N;d++){c+=ev[d]||0;pts.push(c)}
+ const lo=Math.min(0,S.reserve,...pts),hi=Math.max(S.reserve,...pts)*1.1||1;
+ const X=d=>P.l+d/N*(W-P.l-P.r),Y=v=>P.t+(1-(v-lo)/(hi-lo))*(H-P.t-P.b);
+ let path=`M${X(0)},${Y(pts[0])}`;for(let d=1;d<=N;d++)path+=`H${X(d)}V${Y(pts[d])}`;
+ let g='';for(let k=0;k<=2;k++){const v=lo+(hi-lo)*k/2;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${P.l-5}" y="${Y(v)+3}" text-anchor="end">${man(v).replace('원','')}</text>`}
+ for(const d of [0,10,20,30])g+=`<text x="${X(d)}" y="${H-3}" text-anchor="${d?d===30?'end':'middle':'start'}">${d?md(plus(d)):'오늘'}</text>`;
+ $('#flow').innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}<path d="${path}V${Y(lo)}H${X(0)}Z" fill="var(--teal)" stroke="var(--d2)" stroke-width="1.5"/><line x1="${P.l}" x2="${W-P.r}" y1="${Y(S.reserve)}" y2="${Y(S.reserve)}" stroke="var(--d5)" stroke-width="2" stroke-dasharray="5 4"/></svg>`;
+ const m=Math.min(...pts),mi=pts.indexOf(m);$('#lowpt').innerHTML=`최저 <b class="num">${man(m)}</b> · ${mi?md(plus(mi)):'오늘'} · <span style="color:var(--d5)">┄ 킵 라인</span>`;
+}
+
+/* 설정 화면 */
+const sw=(k,label,hint)=>`<div class="set"><div class="k">${label}${hint?`<small>${hint}</small>`:''}</div><label class="sw"><input type="checkbox" data-k="${k}"><i></i></label></div>`;
+const seg=(k,label,opts)=>`<div class="set"><div class="k">${label}</div><div class="seg" data-seg="${k}">${opts.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>`;
+const stp=(k,label,hint,min,max)=>`<div class="set"><div class="k">${label}<small>${hint}</small></div><div class="stp" data-stp="${k}" data-min="${min}" data-max="${max}"><button data-d="-1" aria-label="줄이기">−</button><b></b><button data-d="1" aria-label="늘리기">+</button></div></div>`;
+function buildConfig(){
+ $('#cfgAdvice').innerHTML=`<div class="set"><div class="k">킵할 생활비<small>이만큼은 결제에 안 써요</small></div><input class="money" id="cfgReserve" inputmode="numeric"></div>`
+  +stp('keepDays','며칠 넘게 남으면 킵','마감까지 이보다 많이 남으면 현금 쥐고 있기',1,20)
+  +stp('payBefore','마감 며칠 전에 "지금 납부"','이 안으로 들어오면 바로 내라고 알려줘요',0,10)
+  +seg('priority','먼저 낼 것',[['due','마감 순'],['card','카드 먼저'],['phone','폰요금 먼저']])
+  +sw('useIncome','다음 수입 반영','수입이 마감 전에 들어오면 그때 내도 된다고 봐요');
+ topFmt.push(bind($('#cfgReserve'),S,'reserve',1));
+ $('#cfgRoll').innerHTML=sw('rollOnPaid','✓ 누르면 다음 달로 넘기기','폰요금은 금액 유지, 카드는 결제액 0으로 비워둠')
+  +sw('subtractOnPaid','✓ 누르면 현금에서 빼기','')
+  +sw('rollIncome','수입일 지나면 다음 달로','현금은 직접 더해 주세요')
+  +sw('rollPast','결제일 지나면 낸 걸로 치기','편하지만 연체를 놓칠 수 있어요');
+ $('#cfgWidget').innerHTML=sw('w.cash','쓸 현금','')+sw('w.limit','남은 한도','')+sw('w.next','다음 결제','')+sw('w.phone','폰요금','')+sw('w.say','조언 한 줄','위젯 아래쪽 문장');
+ $('#cfgTheme').innerHTML=seg('theme','색',[['pastel','파스텔'],['flat','플랫']])+seg('mode','밝기',[['auto','자동'],['light','라이트'],['dark','다크']]);
+ const get=k=>k.startsWith('w.')?C().w[k.slice(2)]:C()[k],set=(k,v)=>{if(k.startsWith('w.'))C().w[k.slice(2)]=v;else C()[k]=v;save();syncConfig();render()};
+ document.querySelectorAll('#config [data-k]').forEach(el=>el.onchange=()=>{const k=el.dataset.k;
+  set(k,el.checked)});
+ document.querySelectorAll('#config [data-seg]').forEach(el=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>set(el.dataset.seg,b.dataset.v)));
+ document.querySelectorAll('#config [data-stp]').forEach(el=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=el.dataset.stp;
+  set(k,Math.min(+el.dataset.max,Math.max(+el.dataset.min,get(k)+ +b.dataset.d)))}));
+ window._get=get;
+}
+function syncConfig(){const get=window._get;
+ document.querySelectorAll('#config [data-k]').forEach(el=>el.checked=!!get(el.dataset.k));
+ document.querySelectorAll('#config [data-seg]').forEach(el=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===get(el.dataset.seg)))));
+ document.querySelectorAll('#config [data-stp]').forEach(el=>el.querySelector('b').textContent=get(el.dataset.stp)+'일');
+ document.documentElement.dataset.theme=C().theme;document.documentElement.dataset.mode=C().mode;
+}
+let resetArm=0;
+$('#bkCopy').onclick=async()=>{const j=JSON.stringify(S);$('#bkText').value=j;let ok=false;try{await navigator.clipboard.writeText(j);ok=true}catch(e){}
+ $('#bkMsg').textContent=ok?'복사했어요. 메모장 등에 붙여 두세요.':'아래 칸의 내용을 길게 눌러 복사해 두세요.'};
+$('#bkLoad').onclick=()=>{try{const x=JSON.parse($('#bkText').value);if(!x||typeof x!=='object'||!('cash' in x))throw 0;undo=JSON.stringify(S);S=norm(x);save();lists();syncConfig();render();$('#bkMsg').textContent='복원했어요.'}
+ catch(e){$('#bkMsg').textContent='백업 내용이 올바르지 않아요. 백업 복사로 만든 글을 그대로 붙여넣어 주세요.'}};
+$('#reset').onclick=()=>{if(!resetArm){resetArm=1;$('#reset').textContent='한 번 더 누르면 초기화';$('#bkMsg').textContent='모든 숫자와 설정이 예시 값으로 돌아가요.';setTimeout(()=>{resetArm=0;$('#reset').textContent='전체 초기화'},4000);return}
+ resetArm=0;undo=JSON.stringify(S);S=norm(sample());save();lists();syncConfig();render();$('#reset').textContent='전체 초기화';toast('초기화했어요')};
+
+function render(){
+ const h=location.hash,W=h==='#widget',G=h==='#config';$('#full').hidden=W||G;$('#widget').hidden=!W;$('#config').hidden=!G;
+ const dstr=today.toLocaleDateString('ko-KR',{month:'numeric',day:'numeric',weekday:'short'});
+ const lim=sum(S.cards,'limit'),used=sum(S.cards,'used'),bill=sum(S.cards,'bill'),next=items().slice().sort((a,b)=>a.d-b.d)[0],A=advise();
+ if(G)return;
+ if(W){$('#wDate').textContent=dstr;tiles($('#wTiles'),lim,used,bill,next);
+  const f=A.out[0];$('#wSay').hidden=!C().w.say;$('#wSay').className='say dot '+A.st;$('#wSay').innerHTML=A.head+(f?`<small>${f.tag} · ${f.name} — ${f.why}</small>`:'');return}
+ $('#today').textContent=dstr;tiles($('#tiles'),lim,used,bill,next);
+ $('#verdict').textContent=A.head;$('#verdict').className='verdict dot '+A.st;
+ $('#steps').innerHTML='';A.out.forEach(o=>{const d=document.createElement('div');d.className='step';
+  d.innerHTML=`<span class="badge b-${o.t}">${o.tag}</span><div style="min-width:0"><div class="t">${o.name}</div><div class="w">${o.why}</div></div><div class="a">${man(o.amt)}<small>${ddl(o.d)}</small></div><button class="ok" aria-label="${o.name} 납부 완료">✓</button>`;
+  d.querySelector('.ok').onclick=()=>paid(o);$('#steps').append(d)});
+ if(!A.out.length)$('#steps').innerHTML='<div class="note">등록된 결제가 없어요.</div>';
+ const cols=['var(--d1)','var(--d2)','var(--d3)','var(--d4)'];
+ $('#cardList').innerHTML=S.cards.map((c,i)=>`<div class="crow">${ring(c.limit?c.used/c.limit:0,cols[i%4])}<div><div class="n">${c.name||'카드'}</div><div class="s">한도 ${man(c.limit)} 중 ${man((c.limit||0)-(c.used||0))} 남음</div></div><div class="a">${man(c.bill)}<small>${c.bill?(c.due?md(c.due)+' · '+ddl(days(c.due)):'결제일 미입력'):(c.due?'다음 '+md(c.due)+' · 금액 입력':'')}</small></div></div>`).join('')||'<div class="note">카드를 추가해 주세요</div>';
+ flow();
+}
+
+topFmt.push(bind($('#cash'),S,'cash',1),bind($('#reserve'),S,'reserve',1),bind($('#incAmt'),S,'incAmt',1),bind($('#incDate'),S,'incDate'));
+$('#addCard').onclick=()=>{S.cards.push({name:'',limit:0,used:0,bill:0,due:''});save();lists();render()};
+$('#addBill').onclick=()=>{S.bills.push({name:'',amt:0,due:''});save();lists();render()};
+$('#toWidget').onclick=()=>{let ok=false;if(APP){try{ok=Android.pinWidget()}catch(e){}}if(!ok)location.hash='widget'};
+$('#toConfig').onclick=()=>{location.hash='config';scrollTo(0,0)};
+const home=e=>{if(e)e.preventDefault();history.replaceState(null,'',location.pathname+location.search);lists();render();scrollTo(0,0)};
+$('#back').onclick=home;$('#cfgBack').onclick=()=>home();
+addEventListener('hashchange',render);
+addEventListener('storage',e=>{if(e.key===KEY){try{S=norm(JSON.parse(e.newValue))}catch(_){}lists();syncConfig();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){setToday();autoRoll();render()}});
+if(APP){$('#toWidget').textContent='위젯 추가';$('#wTip').innerHTML='홈 화면 빈 곳 길게 누르기 → <b>위젯 → 내 돈 위젯</b>';
+ $('#foot').textContent='값은 이 폰 안에만 저장되고, 저장 즉시 홈 위젯도 바뀌어요. 카드사·통신사 자동 연동은 안 돼요. 일반적인 우선순위 계산이며 금융 조언은 아니에요.';
+ window.onAppResume=()=>{setToday();autoRoll();render()};save()}
+buildConfig();autoRoll();lists();syncConfig();render();
+</script>
+</body>
+</html>
