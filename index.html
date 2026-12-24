@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>중국어 검색어 자동출력기 (BJD·솜인형·부자재·제작)</title>
+<title>중·일·한 검색어 자동출력기 (BJD·솜인형·부자재·제작)</title>
 <style>
 :root{--bg:#fafafa;--card:#fff;--fg:#111;--sub:#666;--line:#ddd;--on:#111;--onfg:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#161616;--card:#202020;--fg:#eee;--sub:#aaa;--line:#3a3a3a;--on:#eee;--onfg:#111}}
@@ -12,20 +12,25 @@ h1{font-size:20px;margin:0 0 12px}h2{font-size:13px;color:var(--sub);margin:16px
 input{width:100%;padding:11px 14px;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 button{font:inherit;font-size:14px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
 button[aria-pressed=true],button.main{background:var(--on);color:var(--onfg);border-color:var(--on)}
 #out{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0;margin-top:20px;max-height:45vh;overflow:auto}
 .row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:6px}
 .q{font-size:18px;font-weight:700;margin-bottom:6px;word-break:break-all;user-select:all}
 .act{display:flex;flex-wrap:wrap;gap:6px}
 </style></head><body><main>
-<h1>중국어 검색어 자동출력기</h1>
-<input id="text" placeholder="한국어로 입력: 예) 20cm 솜인형 옷 새상품 / 아크릴 입간판 3mm 소량 / 부자재 레이스 도매" aria-label="한국어 입력">
-<h2>분야</h2>
+<h1 data-ui="중·일·한 검색어 자동출력기">중·일·한 검색어 자동출력기</h1>
+<input id="text" placeholder="한국어·일본어 입력: 예) 20cm 솜인형 옷 새상품 / 20cm ぬい服 新品" aria-label="한국어 또는 일본어 입력">
+<h2 data-ui="시작 언어">시작 언어</h2>
+<div id="srcs" class="chips"></div>
+<h2 data-ui="번역 언어">번역 언어</h2>
+<div id="langs" class="chips"></div>
+<h2 data-ui="분야">분야</h2>
 <div id="cats"></div>
 <div id="groups"></div>
-<h2>직접 추가 (브랜드·작가명 등)</h2>
+<h2 data-ui="직접 추가 (브랜드·작가명 등)">직접 추가 (브랜드·작가명 등)</h2>
 <input id="extra" aria-label="추가 검색어">
-<p><button id="reset">전체 초기화</button></p>
+<p><button id="reset" data-ui="전체 초기화">전체 초기화</button></p>
 <div id="out" aria-live="polite"></div>
 </main>
 <script>
@@ -74,7 +79,260 @@ const C=[
 {id:"proc",name:"용지·후가공 (여러 개 가능)",multi:true,items:[["금박","烫金"],["은박","烫银"],["홀로그램","镭射","홀로"],["무광 코팅","哑膜","무광","무광코팅"],["유광 코팅","亮膜","유광","유광코팅"],["부분 UV","局部UV","부분UV"],["엠보싱","压纹","엠보","형압"],["도무송","模切","톰슨","다이컷"],["양면","双面"],["아트지","铜版纸"],["크라프트지","牛皮纸","크라프트"],["특수지","特种纸"]]},
 {id:"cond",name:"제작 조건 (여러 개 가능)",multi:true,items:cp(MFG)}]}
 ];
-// 한국어 입력에서 분야를 찾는 우선순위 (구체적인 분야 먼저)
+// 일본어: 표시 이름(또는 분야.표시 이름)|일본어 출력|일본어 입력 별칭...
+const table=t=>Object.fromEntries(t.trim().split("\n").map(l=>{const [k,...v]=l.split("|");return [k,v]}));
+const JA=table(`재고 상품|在庫あり|在庫
+맞춤 제작|オーダーメイド|受注制作|特注|カスタム
+단종 상품|廃盤|絶版|生産終了
+한정판|限定品|限定
+새 상품|新品|未使用|未開封
+중고 상품|中古|USED
+취미 정리|引退品|引退|趣味整理
+급매|早い者勝ち|急ぎ
+예약 판매|予約販売|予約
+소량 제작|小ロット|少量
+샘플 제작|サンプル制作|サンプル|試作
+공장 직거래|工場直販|工場
+최소수량 없음|最低ロットなし|MOQなし
+도매|卸売|卸
+급행 제작|特急制作|特急|お急ぎ
+무료배송|送料無料
+단모 플러시|短毛ボア|短毛|ショートパイル
+장모 플러시|長毛ボア|長毛|ロングパイル
+슈퍼소프트|超ソフトボア|極細
+밍크|ミンク生地|ミンク
+토끼 퍼|ラビットファー
+렉스토끼털풍|レッキス風ファー|レッキス
+우유 벨벳|ミルクベルベット
+양털·뽀글이|ボア生地|シープボア|もこもこ
+테디 벨벳|テディベア生地|テディ
+플리스|フリース
+코랄 플리스|コーラルフリース|マイクロファイバー
+플란넬|フランネル
+곱슬털|カーリーファー|巻き毛
+곱슬 양털풍|チベットラム風ファー|チベットラム
+인조모피|フェイクファー
+벨루어|ベロア
+북극 벨벳|北極ボア
+허그 벨벳|ハグボア
+부클·루프|ループ生地|ブークレ|ループパイル
+꽃잎 벨벳|花びらボア|花びら
+팝콘 벨벳|粒ボア|ポップコーン
+벨벳|ベルベット|ビロード
+금사 벨벳|金糸ベルベット
+스웨이드|スエード|スウェード
+니트|ニット生地|ニット|ジャージー
+순면|綿生地|コットン
+린넨|リネン|麻
+데님|デニム
+코듀로이|コーデュロイ
+캔버스|帆布|キャンバス
+트위드·모직|ツイード|ウール
+타월|タオル生地|タオル地|パイル地
+거즈|ガーゼ
+오간자|オーガンジー
+시폰|シフォン
+튤·망사|チュール|メッシュ
+새틴|サテン
+체크|チェック柄|チェック|ギンガム
+스트라이프|ストライプ|縞
+프린트 원단|プリント生地|柄生地|花柄
+자수 원단|刺繍生地
+레이스 원단|レース生地
+인조가죽|合皮|合成皮革|レザー
+크리스탈 슈퍼소프트 (피부 원단)|水晶超ソフトボア|クリスタルボア|肌生地|ヌードル生地
+보모 (3~5mm)|普通毛
+토끼털 (8~10mm)|うさぎ毛|ウサギ毛
+옥토끼털 (고급 벨벳)|玉兎毛
+꽃토끼털|花兎毛
+물빨래 토끼털|水洗いうさぎ毛
+새토끼털|新うさぎ毛
+여우털 (3cm)|フォックスファー|キツネ毛
+모헤어·털튀김 (7~10cm)|モヘア
+고온사 (원사)|耐熱ファイバー|耐熱糸
+우유실크 (원사)|ミルクシルク
+집게 달비·양갈래 가발|ツインテールウィッグ|ツインテ|付け毛
+흰색|白|ホワイト
+검정|黒|ブラック
+분홍|ピンク|桃色
+연분홍|薄ピンク|ベビーピンク
+빨강|赤|レッド
+주황|オレンジ|橙
+노랑|黄色|イエロー
+초록|緑|グリーン
+민트|ミント
+하늘색|水色|スカイブルー
+파랑|青|ブルー
+네이비|紺|ネイビー
+보라|紫|パープル
+연보라|薄紫|ラベンダー
+아이보리|アイボリー|生成り
+베이지|ベージュ
+갈색|茶色|ブラウン
+회색|グレー|灰色
+카키|カーキ
+와인|ワインレッド|ボルドー
+금색|ゴールド|金色
+은색|シルバー|銀色
+1/3|1/3
+대형 1/3|大型1/3|大三分
+1/4|1/4
+1/6|1/6
+1/8|1/8
+1/12|1/12
+SD|SD
+MSD|MSD
+MDD|MDD
+DD|DD
+10cm|10cm|10センチ
+15cm|15cm|15センチ
+20cm|20cm|20センチ
+30cm|30cm|30センチ
+40cm|40cm|40センチ
+앤티크|アンティーク風|アンティーク
+빈티지|ヴィンテージ|ビンテージ|レトロ
+로리타|ロリータ|ロリィタ
+궁정풍|宮廷風
+프랑스풍|フレンチ|フランス風
+빅토리아풍|ヴィクトリアン|ビクトリアン
+고딕|ゴシック|ゴス
+레이스|レース
+화려한 디테일|装飾豪華|豪華
+풍성한 볼륨|ボリュームたっぷり|ふんわり
+귀여운|かわいい|可愛い
+달콤시크|甘辛
+말랑 귀여움|ゆるかわ|もちもち
+학원풍|スクール風|プレッピー
+고풍·사극|時代劇風|古風
+2차원·애니풍|アニメ風|二次元|アニメ
+스포티|スポーティー|ジャージ
+다크|ダーク系|ダーク
+공주풍|プリンセス|姫系|お姫様
+데일리|普段着|日常
+크리스마스|クリスマス
+할로윈|ハロウィン
+일본풍|和風
+한국풍|韓国風
+한복|韓服|チマチョゴリ
+한푸|漢服
+중국풍|中華風|チャイナ風
+교복|制服|JK
+세일러복|セーラー服|セーラー
+잠옷|パジャマ|寝間着
+후드|パーカー|フード
+치파오|チャイナドレス|チーパオ
+인형 옷 제작|ドール服制作|服作り
+BJD|BJD
+솜인형|ぬいぐるみ
+수공예 일반|ハンドメイド|手芸|DIY
+리본|リボン
+단추|ボタン
+지퍼|ファスナー|ジッパー|チャック
+벨크로|面ファスナー|マジックテープ|ベルクロ
+원단|生地|布
+펠트|羊毛フェルト|フェルト
+충전솜|手芸わた|中綿|PPわた|PP綿
+안전눈|差し目|さし目|セーフティアイ
+비즈|ビーズ
+진주|パール|真珠
+큐빅·스톤|ラインストーン|ストーン
+스팽글|スパンコール
+체인|チェーン
+금속 장식|金具パーツ|金具
+고무줄·밴드|ゴムバンド|平ゴム|ゴム
+스트링 고무줄|丸ゴム
+방울|鈴
+자석|磁石|マグネット
+자수실|刺繍糸|刺繍
+뜨개실|毛糸|編み糸
+바늘·실|針と糸|裁縫
+패턴·옷본|型紙|パターン
+자수 패치|刺繍ワッペン|ワッペン
+입간판|アクリルスタンド|アクスタ
+참·마스코트|アクリルチャーム|チャーム
+냉장고 자석|冷蔵庫マグネット|マグネット
+아크릴 블록|アクリルブロック|ブロック
+카드 블록|カードブロック|トレカブロック
+아크릴 판|アクリル板
+전시 케이스|アクリルケース|展示ケース|ディスプレイケース|コレクションケース
+전시 스탠드|ディスプレイスタンド|展示台|飾り台
+방진 케이스|ダストカバー|防塵ケース
+아크릴 액자|アクリルフレーム|フォトフレーム|額縁
+2mm|2mm|2ミリ
+3mm|3mm|3ミリ
+5mm|5mm|5ミリ
+8mm|8mm|8ミリ
+10mm|10mm|10ミリ
+UV 인쇄|UV印刷|UVプリント
+레이저 커팅|レーザーカット|レーザー
+양면|両面
+홀로그램|ホログラム|ホロ
+글리터|ラメ|グリッター
+무광|マット|すりガラス|半透明
+투명|透明|クリア
+모양 커팅|ダイカット|型抜き|変形カット
+스티커|ステッカー|シール
+포토카드|トレカ|フォトカード
+투명 카드|クリアカード|透明トレカ
+엽서|ポストカード|はがき|ハガキ
+포스터|ポスター
+북마크|しおり|ブックマーク
+회지·동인지|同人誌
+화집·아트북|画集|イラスト集|アートブック
+소책자|小冊子|冊子|リーフレット
+패키지 박스|パッケージ箱|化粧箱|箱
+쇼핑백|紙袋|ショッパー
+포장지|包装紙|ラッピングペーパー
+태그|下げ札|タグ
+라벨|ラベル
+명함|名刺
+캔뱃지|缶バッジ
+패브릭 인쇄|布プリント|捺染
+금박|金箔押し|金箔
+은박|銀箔押し|銀箔
+무광 코팅|マットPP|マット加工|マット
+유광 코팅|グロスPP|光沢加工|光沢
+부분 UV|部分UV
+엠보싱|エンボス加工|エンボス
+도무송|型抜き|トムソン|ダイカット
+아트지|コート紙|アート紙
+크라프트지|クラフト紙
+특수지|特殊紙
+bjd.의상|ドール服|衣装|お洋服|服
+bjd.가발|ドールウィッグ|ウィッグ|かつら
+bjd.안구|ドールアイ|グラスアイ|眼球|目玉
+bjd.신발|ドール靴|靴|シューズ
+bjd.원피스|ワンピース
+bjd.공주 드레스|プリンセスドレス|お姫様ドレス
+bjd.보닛|ボンネット
+bjd.머리 장식|ヘッドドレス|髪飾り|ヘアアクセ
+bjd.액세서리|ドール小物|アクセサリー
+bjd.가구|ドール家具|家具
+bjd.촬영 소품|撮影小物|撮影用小道具|小物
+bjd.인형 헤드|ドールヘッド|ヘッド
+cot.인형 본체|ぬいぐるみ本体|本体
+cot.무속성|無属性ぬいぐるみ|無属性
+cot.옷|ぬい服|衣装|お洋服|服
+cot.신발|ぬい靴|靴|シューズ
+cot.모자|ぬい帽子|帽子
+cot.머리 장식|ぬい用髪飾り|髪飾り|ヘアピン|カチューシャ
+cot.가방|ぬい用バッグ|ミニバッグ|バッグ
+cot.외출 가방|ぬいポーチ|お出かけポーチ|お出かけバッグ
+cot.골격|ぬい用骨組み|骨組み|骨格
+cot.키링|ぬいキーホルダー|キーホルダー|キーリング
+cot.가구·소품|ぬい用家具|家具|小物
+mat.레이스|レースリボン|レース
+acr.키링|アクリルキーホルダー|キーホルダー|アクキー`);
+const KOX={"bjd.의상":"구관 옷","bjd.가발":"구관 가발","bjd.안구":"구관 안구","bjd.신발":"구관 신발","bjd.가구":"구관 가구","cot.인형 본체":"솜인형 본체","cot.무속성":"무속성 솜인형","cot.옷":"솜인형 옷","cot.신발":"솜인형 신발","cot.모자":"솜인형 모자","cot.머리 장식":"솜인형 머리장식","cot.가방":"솜인형 가방","cot.골격":"솜인형 골격","cot.키링":"솜인형 키링","cot.가구·소품":"솜인형 가구 소품","acr.입간판":"아크릴 스탠드","acr.키링":"아크릴 키링","acr.참·마스코트":"아크릴 참","acr.냉장고 자석":"아크릴 냉장고 자석","바늘·실":"바늘 실","2차원·애니풍":"애니풍","회지·동인지":"동인지"};
+const LANG={zh:["중국어","zh-CN"],ja:["일본어","ja"],ko:["한국어","ko"]};
+const BASE={bjd:{ja:"球体関節人形",ko:"구체관절인형"},cot:{ja:"ぬいぐるみ",ko:"솜인형"},acr:{ja:"アクリル",ko:"아크릴"},prt:{ja:"印刷",ko:"인쇄"}};
+const JACAT={bjd:["球体関節","キャストドール","ドール服"],cot:["ぬい","綿花娃娃"],mat:["材料","資材","手芸","パーツ"],acr:["アクリル","アクスタ","アクキー"],prt:["印刷","プリント"]};
+const ja=(c,it)=>JA[c.id+"."+it[0]]||JA[it[0]]||[it[1]];
+const ko=(c,it)=>KOX[c.id+"."+it[0]]||KOX[it[0]]||it[0].replace(/ \(.*\)/,"").split("·")[0];
+const term=(c,it,l)=>l==="zh"?it[1]:l==="ja"?ja(c,it)[0]:ko(c,it);
+const norm=s=>s.normalize("NFKC").toUpperCase(); // 전각 숫자·영문, 반각 가나 통일
+let lang="zh";
+// 입력에서 분야를 찾는 우선순위 (구체적인 분야 먼저)
 const PRIO=["mat","acr","prt","cot","bjd"];
 const $=s=>document.querySelector(s);
 const byId=id=>C.find(c=>c.id===id);
@@ -82,13 +340,82 @@ let cur="bjd";
 const sel={};
 for(const c of C){sel[c.id]={};for(const g of c.groups)sel[c.id][g.id]=new Set()}
 function el(tag,props,parent){const e=Object.assign(document.createElement(tag),props);parent&&parent.append(e);return e}
+// 화면 글자: 한국어|일본어 (시작 언어가 일본어일 때 사용)
+const UIJA=table(`
+중·일·한 검색어 자동출력기|中・日・韓 検索ワード自動作成
+중·일·한 검색어 자동출력기 (BJD·솜인형·부자재·제작)|中・日・韓 検索ワード自動作成（BJD・ぬい・資材・制作）
+시작 언어|入力言語
+번역 언어|翻訳言語
+분야|カテゴリー
+직접 추가 (브랜드·작가명 등)|追加ワード（ブランド・作家名など）
+전체 초기화|すべてリセット
+한국어|韓国語
+일본어|日本語
+중국어|中国語
+BJD|BJD
+솜인형|ぬいぐるみ
+부자재|資材
+아크릴 제작|アクリル制作
+인쇄 제작|印刷制作
+인형 사이즈|ドールのサイズ
+인형 크기|ぬいのサイズ
+상품 종류 (여러 개 선택하면 각각 출력)|商品の種類（複数選択すると個別に出力）
+스타일 (여러 개 가능)|スタイル（複数可）
+색상 (여러 개 선택하면 각각 출력)|色（複数選択すると個別に出力）
+구매 조건|購入条件
+소재 (여러 개 선택하면 각각 출력)|素材（複数選択すると個別に出力）
+용도|用途
+자재 종류 (여러 개 선택하면 각각 출력)|資材の種類（複数選択すると個別に出力）
+원단 종류 (여러 개 선택하면 각각 출력)|生地の種類（複数選択すると個別に出力）
+제작 품목 (여러 개 선택하면 각각 출력)|制作アイテム（複数選択すると個別に出力）
+두께|厚さ
+가공·마감 (여러 개 가능)|加工・仕上げ（複数可）
+제작 조건 (여러 개 가능)|制作条件（複数可）
+인쇄 품목 (여러 개 선택하면 각각 출력)|印刷アイテム（複数選択すると個別に出力）
+용지·후가공 (여러 개 가능)|用紙・後加工（複数可）
+복사|コピー
+전체 복사|すべてコピー
+복사됨 ✓|コピーしました ✓
+복사 실패: 글자를 눌러 직접 복사|コピー失敗：文字を押して手動でコピー
+일치하는 단어가 없어요.|一致する単語がありません。
+`);
+let src="ko";
+const T=k=>src==="ja"&&UIJA[k]?UIJA[k][0]:k;
+const HINT={ko:["한국어로 입력: 예) 20cm 솜인형 옷 새상품","한국어 입력","추가 검색어"],ja:["日本語で入力：例）20cm ぬい服 新品","日本語入力","追加ワード"]};
+// 버튼 이름. 일본어 화면에서는 털 길이(mm·cm) 표시를 유지한다
+const label=(c,it)=>src==="ja"?ja(c,it)[0]+(it[0].match(/ \([^)]*[cm]m\)/)?.[0]||""):it[0];
+function ui(){
+  document.documentElement.lang=src;
+  document.title=T("중·일·한 검색어 자동출력기 (BJD·솜인형·부자재·제작)");
+  for(const e of document.querySelectorAll("[data-ui]"))e.textContent=T(e.dataset.ui);
+  const [ph,a1,a2]=HINT[src];
+  $("#text").placeholder=ph;$("#text").ariaLabel=a1;$("#extra").ariaLabel=a2;
+  for(const [id,b] of srcBtns){b.textContent=T(LANG[id][0]);b.setAttribute("aria-pressed",id===src)}
+  for(const [id,b] of langBtns){b.textContent=T(LANG[id][0]);b.disabled=id===src;b.setAttribute("aria-pressed",id===lang)}
+  for(const c of C){
+    c.btn.textContent=T(c.name);
+    for(const g of c.groups){g.head.textContent=T(g.name);for(const it of g.items)it.btn.textContent=label(c,it)}
+  }
+}
+// 시작 언어를 바꾼다. 번역 언어와 겹치면 한국어↔일본어를 맞바꾼다
+function setSrc(id){src=id;if(lang===id)lang=id==="ko"?"ja":"ko"}
+const srcBtns=["ko","ja"].map(id=>{
+  const b=el("button",{type:"button"},$("#srcs"));
+  b.onclick=()=>{setSrc(id);render()};
+  return [id,b];
+});
+const langBtns=Object.entries(LANG).map(([id,[name]])=>{
+  const b=el("button",{type:"button",textContent:name},$("#langs"));
+  b.onclick=()=>{lang=id;render()};
+  return [id,b];
+});
 const catBox=el("div",{className:"chips"},$("#cats"));
 for(const c of C){
   c.btn=el("button",{type:"button",textContent:c.name},catBox);
   c.btn.onclick=()=>{cur=c.id;render()};
   c.box=el("div",{},$("#groups"));
   for(const g of c.groups){
-    el("h2",{textContent:g.name},c.box);
+    g.head=el("h2",{textContent:g.name},c.box);
     const box=el("div",{className:"chips"},c.box);
     g.items.forEach((it,i)=>{
       const b=el("button",{type:"button",textContent:it[0]},box);
@@ -100,12 +427,15 @@ for(const c of C){
 const rx=a=>new RegExp(/^[A-Z0-9\/]+$/.test(a)?`(?<![A-Z0-9/])${a}(?![A-Z0-9/])`:a.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"g");
 // 분야를 먼저 찾고, 긴 별칭부터 찾아 찾은 부분은 지워 중복 인식을 막는다
 function parse(){
-  let t=$("#text").value.toUpperCase();
-  const hit=PRIO.find(id=>byId(id).alias.some(a=>rx(a.toUpperCase()).test(t)));
+  let t=norm($("#text").value);
+  // 입력한 글자를 보고 시작 언어를 자동으로 맞춘다
+  if(/[ぁ-ヿ]/.test(t))setSrc("ja");
+  else if(/[가-힣]/.test(t))setSrc("ko");
+  const hit=PRIO.find(id=>[...byId(id).alias,...JACAT[id]].some(a=>rx(norm(a)).test(t)));
   if(hit)cur=hit;
   const c=byId(cur);
   const all=[];
-  for(const g of c.groups){sel[c.id][g.id].clear();g.items.forEach((it,i)=>[it[0],...it.slice(2)].forEach(a=>all.push([a.toUpperCase(),g,i])))}
+  for(const g of c.groups){sel[c.id][g.id].clear();g.items.forEach((it,i)=>[it[0],...it.slice(2),...ja(c,it)].forEach(a=>all.push([norm(a),g,i])))}
   all.sort((a,b)=>b[0].length-a[0].length);
   for(const [a,g,i] of all){
     const n=t.replace(rx(a)," ");
@@ -115,32 +445,33 @@ function parse(){
 }
 async function copy(text,btn){
   const old=btn.textContent;
-  try{await navigator.clipboard.writeText(text);btn.textContent="복사됨 ✓"}
-  catch{btn.textContent="복사 실패: 글자를 눌러 직접 복사"}
+  try{await navigator.clipboard.writeText(text);btn.textContent=T("복사됨 ✓")}
+  catch{btn.textContent=T("복사 실패: 글자를 눌러 직접 복사")}
   setTimeout(()=>btn.textContent=old,1500);
 }
-const pick=(c,id)=>{const g=c.groups.find(g=>g.id===id);return [...sel[c.id][id]].sort((a,b)=>a-b).map(i=>g.items[i][1])};
+const pick=(c,id)=>{const g=c.groups.find(g=>g.id===id);return [...sel[c.id][id]].sort((a,b)=>a-b).map(i=>term(c,g.items[i],lang))};
 function render(){
   for(const c of C){
     c.btn.setAttribute("aria-pressed",c.id===cur);
     c.box.hidden=c.id!==cur;
     for(const g of c.groups)g.items.forEach((it,i)=>it.btn.setAttribute("aria-pressed",sel[c.id][g.id].has(i)));
   }
+  ui();
   const c=byId(cur),extra=$("#extra").value.trim();
   const P=Object.fromEntries(c.order.map(id=>[id,pick(c,id)]));
   const A=[c.split,...(c.alt||[])]; // 여러 개 고르면 줄이 나뉘는 그룹 (서로 곱해서 조합)
   const hasOther=extra||c.order.some(id=>id!==c.split&&P[id].length);
-  const slots=c.order.map(id=>A.includes(id)?(P[id].length?P[id]:[id===c.split&&hasOther?c.base:""]):[P[id].join(" ")]);
+  const slots=c.order.map(id=>A.includes(id)?(P[id].length?P[id]:[id===c.split&&hasOther?(lang==="zh"?c.base:BASE[c.id]?.[lang]||""):""]):[P[id].join(" ")]);
   const list=slots.reduce((acc,s)=>acc.flatMap(a=>s.map(x=>[...a,x])),[[]]).map(a=>a.concat(extra).filter(Boolean).join(" ")).filter(Boolean);
   const out=$("#out");out.textContent="";
-  if(!list.length)el("p",{textContent:$("#text").value.trim()?"일치하는 단어가 없어요.":"단어를 입력하거나 선택하면 중국어가 표시됩니다."},out);
+  if(!list.length)el("p",{textContent:$("#text").value.trim()?T("일치하는 단어가 없어요."):src==="ja"?`単語を入力または選択すると${T(LANG[lang][0])}が表示されます。`:`단어를 입력하거나 선택하면 ${LANG[lang][0]}가 표시됩니다.`},out);
   for(const q of list){
     const row=el("div",{className:"row"},out);
-    el("div",{className:"q",textContent:q,lang:"zh-CN"},row);
+    el("div",{className:"q",textContent:q,lang:LANG[lang][1]},row);
     const act=el("div",{className:"act"},row);
-    const b=el("button",{type:"button",className:"main",textContent:"복사"},act);b.onclick=()=>copy(q,b);
+    const b=el("button",{type:"button",className:"main",textContent:T("복사")},act);b.onclick=()=>copy(q,b);
   }
-  if(list.length>1){const a=el("button",{type:"button",textContent:"전체 복사"},el("p",{},out));a.onclick=()=>copy(list.join("\n"),a)}
+  if(list.length>1){const a=el("button",{type:"button",textContent:T("전체 복사")},el("p",{},out));a.onclick=()=>copy(list.join("\n"),a)}
 }
 $("#text").oninput=parse;
 $("#extra").oninput=render;
